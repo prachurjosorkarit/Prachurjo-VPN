@@ -56,6 +56,8 @@ object PrachurjoRoutes {
 @Composable
 fun PrachurjoNavHost(
     viewModel: PrachurjoVpnViewModel,
+    externalTriggerCount: Int = 0,
+    onConsumeExternalTrigger: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -73,7 +75,6 @@ fun PrachurjoNavHost(
     val devicePublicKey by viewModel.devicePublicKey.collectAsStateWithLifecycle()
     val anonymousDeviceId by viewModel.anonymousDeviceId.collectAsStateWithLifecycle()
 
-    // Pending server waiting on Android VPN consent dialog
     var pendingConnectServer by remember { mutableStateOf<VpnServerEntity?>(null) }
 
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
@@ -94,12 +95,19 @@ fun PrachurjoNavHost(
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        // Proceed regardless; VPN tunnel still operates even if notification permission was declined
+    ) { _ -> }
+
+    fun navigateToTab(tab: VpnTopLevelTab) {
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 
     fun requestPermissionsAndConnect(targetServer: VpnServerEntity?) {
-        // Request POST_NOTIFICATIONS on Android 13+ when not yet granted
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -121,7 +129,20 @@ fun PrachurjoNavHost(
         }
     }
 
-    // Optional Auto-Connect on startup when verified endpoint and VPN consent are ready
+    // Handle external Quick Settings Tile or Home Screen Widget trigger when permission/config is needed
+    LaunchedEffect(externalTriggerCount) {
+        if (externalTriggerCount > 0) {
+            onConsumeExternalTrigger()
+            val server = selectedServer
+            val ready = server?.isConfiguredAndAvailable == true || preferences.provisioningBaseUrl.isNotBlank()
+            if (ready) {
+                requestPermissionsAndConnect(server)
+            } else {
+                navigateToTab(VpnTopLevelTab.SERVERS)
+            }
+        }
+    }
+
     var autoConnectAttempted by remember { mutableStateOf(false) }
     LaunchedEffect(preferences.autoConnect, selectedServer?.id) {
         if (!autoConnectAttempted &&
@@ -139,17 +160,6 @@ fun PrachurjoNavHost(
         VpnTopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: VpnTopLevelTab.HOME
     }
     val showTopLevelNav = currentRoute != PrachurjoRoutes.DEVELOPER
-
-    fun navigateToTab(tab: VpnTopLevelTab) {
-        navController.navigate(tab.route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
     val animDuration = if (preferences.reduceMotion) 0 else 220
 
     BoxWithConstraints(
@@ -208,11 +218,15 @@ fun PrachurjoNavHost(
                     composable(PrachurjoRoutes.SERVERS) {
                         ServersScreen(
                             uiState = serversUiState,
+                            isConnected = connectionState is VpnConnectionState.Connected,
                             hapticsEnabled = preferences.hapticFeedback,
+                            reduceMotion = preferences.reduceMotion,
                             provisioningBaseUrl = preferences.provisioningBaseUrl,
                             onSearchChange = viewModel::updateSearchQuery,
                             onCategorySelect = viewModel::selectCategory,
                             onSelectServer = { server -> viewModel.selectServer(server.id) },
+                            onToggleFavorite = viewModel::toggleFavoriteServer,
+                            onSmartSelectBest = viewModel::runSmartServerSelection,
                             onConnectServer = { server ->
                                 requestPermissionsAndConnect(server)
                                 navigateToTab(VpnTopLevelTab.HOME)
@@ -247,6 +261,7 @@ fun PrachurjoNavHost(
                             connectionState = connectionState,
                             selectedServer = selectedServer,
                             publicIp = publicIp,
+                            onSetLiveMonitorActive = viewModel::setPassiveNetworkMonitor,
                             onRunLeakTest = viewModel::runLeakTest,
                             bottomBarClearance = contentBottomClearance
                         )

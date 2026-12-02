@@ -8,8 +8,15 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface VpnServerDao {
-    @Query("SELECT * FROM vpn_servers ORDER BY CASE WHEN status = 'ONLINE' THEN 0 WHEN status = 'MAINTENANCE' THEN 1 ELSE 2 END, countryName ASC")
+    @Query(
+        "SELECT * FROM vpn_servers ORDER BY " +
+            "CASE WHEN status = 'ONLINE' THEN 0 WHEN status = 'MAINTENANCE' THEN 1 ELSE 2 END, " +
+            "isFavorite DESC, countryName ASC"
+    )
     fun observeAllServers(): Flow<List<VpnServerEntity>>
+
+    @Query("SELECT * FROM vpn_servers")
+    suspend fun getAllServersOnce(): List<VpnServerEntity>
 
     @Query("SELECT * FROM vpn_servers WHERE id = :id LIMIT 1")
     suspend fun getServerById(id: String): VpnServerEntity?
@@ -28,6 +35,12 @@ interface VpnServerDao {
 
     @Query("UPDATE vpn_servers SET pingMs = :pingMs, lastVerifiedAt = :verifiedAt WHERE id = :serverId")
     suspend fun updateMeasuredPing(serverId: String, pingMs: Int?, verifiedAt: Long)
+
+    @Query("UPDATE vpn_servers SET isFavorite = :favorite WHERE id = :serverId")
+    suspend fun setFavorite(serverId: String, favorite: Boolean)
+
+    @Query("UPDATE vpn_servers SET latitude = :lat, longitude = :lon WHERE id = :serverId")
+    suspend fun updateCoordinates(serverId: String, lat: Double, lon: Double)
 
     @Query("DELETE FROM vpn_servers WHERE id = :serverId")
     suspend fun deleteById(serverId: String)

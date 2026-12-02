@@ -33,8 +33,11 @@ data class TrafficTelemetrySample(
 data class LiveTrafficTelemetry(
     val uploadBytesPerSec: Long = 0L,
     val downloadBytesPerSec: Long = 0L,
+    val peakUploadBytesPerSec: Long = 0L,
+    val peakDownloadBytesPerSec: Long = 0L,
     val sessionUploadedBytes: Long = 0L,
     val sessionDownloadedBytes: Long = 0L,
     val recentSamples: List<TrafficTelemetrySample> = emptyList(),
-    val measurementSource: String = "WireGuard Tunnel"
+    val measurementSource: String = "Device Network (VPN Off)",
+    val isTunnelEncrypted: Boolean = false
 )

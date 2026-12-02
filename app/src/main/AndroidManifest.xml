@@ -61,6 +61,35 @@
         <receiver
             android:name=".vpn.service.VpnNotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Android Quick Settings / Control Center VPN Tile -->
+        <service
+            android:name=".vpn.tile.PrachurjoQuickSettingsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_vpn_notification"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- Home Screen Liquid Glass VPN Widget -->
+        <receiver
+            android:name=".vpn.widget.PrachurjoVpnWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.vpn.widget.ACTION_WIDGET_TOGGLE_VPN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prachurjo_vpn_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

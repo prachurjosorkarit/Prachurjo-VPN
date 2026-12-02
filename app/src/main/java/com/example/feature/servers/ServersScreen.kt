@@ -1,6 +1,7 @@
 package com.example.feature.servers
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,6 +10,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,14 +31,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.animations.globe.Interactive3DServerGlobe
 import com.example.core.database.ServerAvailabilityStatus
 import com.example.core.database.ServerCategory
 import com.example.core.database.VpnServerEntity
@@ -87,11 +93,15 @@ import com.example.ui.theme.WarningAmber
 @Composable
 fun ServersScreen(
     uiState: ServersUiState,
+    isConnected: Boolean,
     hapticsEnabled: Boolean,
+    reduceMotion: Boolean,
     provisioningBaseUrl: String,
     onSearchChange: (String) -> Unit,
     onCategorySelect: (ServerCategory) -> Unit,
     onSelectServer: (VpnServerEntity) -> Unit,
+    onToggleFavorite: (VpnServerEntity) -> Unit,
+    onSmartSelectBest: () -> Unit,
     onConnectServer: (VpnServerEntity) -> Unit,
     onSyncBackend: () -> Unit,
     onProbeLatency: (VpnServerEntity) -> Unit,
@@ -110,9 +120,9 @@ fun ServersScreen(
     modifier: Modifier = Modifier
 ) {
     var detailSheetServer by remember { mutableStateOf<VpnServerEntity?>(null) }
+    var show3DGlobe by remember { mutableStateOf(true) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // Keep bottom sheet synced with latest DB row
     val liveDetailServer = detailSheetServer?.let { current ->
         uiState.allServers.firstOrNull { it.id == current.id } ?: current
     }
@@ -132,38 +142,78 @@ fun ServersScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "servers_header") {
-                Row(
+                Column(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "Global Servers",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = Color.White
-                        )
-                        val verifiedCount = uiState.allServers.count { it.isConfiguredAndAvailable }
-                        Text(
-                            text = "$verifiedCount of ${uiState.allServers.size} endpoints verified",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (verifiedCount > 0) SuccessGreen else TextSecondary
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Global Servers",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = Color.White
+                            )
+                            val verifiedCount = uiState.allServers.count { it.isConfiguredAndAvailable }
+                            Text(
+                                text = "$verifiedCount of ${uiState.allServers.size} endpoints verified",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (verifiedCount > 0) SuccessGreen else TextSecondary
+                            )
+                        }
+
+                        GlassPillBadge(
+                            text = if (show3DGlobe) "Hide Globe" else "3D Globe",
+                            icon = Icons.Rounded.Public,
+                            accentColor = if (show3DGlobe) PrimaryPurple else Color.White.copy(alpha = 0.25f),
+                            onClick = { show3DGlobe = !show3DGlobe },
+                            modifier = Modifier.testTag("servers_toggle_globe")
                         )
                     }
 
-                    GlassPillBadge(
-                        text = if (uiState.isSyncing) "Syncing…" else "Sync API",
-                        icon = Icons.Rounded.CloudSync,
-                        accentColor = PrimaryPurple,
-                        onClick = onSyncBackend,
-                        modifier = Modifier.testTag("servers_sync_button")
+                    // Quick Action Pills: Smart Select Best + Sync Backend API
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GlassPillBadge(
+                            text = if (uiState.isSmartSelecting) "Measuring…" else "Smart Select Best",
+                            icon = Icons.Rounded.AutoAwesome,
+                            accentColor = PrimaryPurple,
+                            onClick = onSmartSelectBest,
+                            modifier = Modifier.testTag("servers_smart_select_button")
+                        )
+                        GlassPillBadge(
+                            text = if (uiState.isSyncing) "Syncing…" else "Sync API",
+                            icon = Icons.Rounded.CloudSync,
+                            accentColor = Color.White.copy(alpha = 0.28f),
+                            onClick = onSyncBackend,
+                            modifier = Modifier.testTag("servers_sync_button")
+                        )
+                    }
+                }
+            }
+
+            // Interactive Animated 3D Server Globe
+            item(key = "interactive_globe_section") {
+                AnimatedVisibility(visible = show3DGlobe) {
+                    Interactive3DServerGlobe(
+                        servers = uiState.allServers,
+                        selectedServerId = uiState.selectedServerId,
+                        isConnected = isConnected,
+                        hapticsEnabled = hapticsEnabled,
+                        reduceMotion = reduceMotion,
+                        onSelectServer = onSelectServer,
+                        modifier = Modifier.widthIn(max = 600.dp)
                     )
                 }
             }
 
-            // Honest Infrastructure Transparency Banner when no endpoints verified yet
             if (uiState.allServers.none { it.isConfiguredAndAvailable }) {
                 item(key = "unconfigured_notice") {
                     LiquidGlassCard(
@@ -181,7 +231,7 @@ fun ServersScreen(
                                 color = WarningAmber
                             )
                             Text(
-                                text = "Locations show real status only after configuring a backend URL in Settings or importing a valid WireGuard peer config by tapping any server's details icon.",
+                                text = "Smart Select and server cards only measure real verified endpoints. Sync a backend URL in Settings or tap any server's tune icon to import a WireGuard config.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -207,6 +257,7 @@ fun ServersScreen(
                             .widthIn(max = 600.dp)
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp)
+                            .testTag("servers_status_feedback")
                     )
                 }
             }
@@ -220,9 +271,7 @@ fun ServersScreen(
                         .widthIn(max = 600.dp)
                         .fillMaxWidth()
                         .testTag("servers_search_input"),
-                    placeholder = {
-                        Text("Search country or city…", color = TextSecondary)
-                    },
+                    placeholder = { Text("Search country or city…", color = TextSecondary) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -254,18 +303,20 @@ fun ServersScreen(
                 )
             }
 
-            // Category Filter Selector (All / Secure Core / P2P)
+            // Category Filter Selector (All / Favorites / Secure Core / P2P)
             item(key = "category_chips") {
                 Row(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ServerCategory.entries.forEach { category ->
                         val selected = uiState.selectedCategory == category
                         GlassPillBadge(
                             text = category.label,
+                            icon = if (category == ServerCategory.FAVORITES) Icons.Rounded.Star else null,
                             accentColor = if (selected) PrimaryPurple else Color.White.copy(alpha = 0.25f),
                             onClick = { onCategorySelect(category) },
                             modifier = Modifier.testTag("server_category_${category.id.lowercase()}")
@@ -285,6 +336,7 @@ fun ServersScreen(
                     isProbing = uiState.probingServerId == server.id,
                     hapticsEnabled = hapticsEnabled,
                     onClick = { onSelectServer(server) },
+                    onToggleFavorite = { onToggleFavorite(server) },
                     onLongPressOrDetails = { detailSheetServer = server },
                     modifier = Modifier.widthIn(max = 600.dp)
                 )
@@ -297,8 +349,13 @@ fun ServersScreen(
                             .widthIn(max = 600.dp)
                             .fillMaxWidth()
                     ) {
+                        val emptyText = if (uiState.selectedCategory == ServerCategory.FAVORITES) {
+                            "No favorite servers pinned yet. Tap the star icon on any server card to favorite it."
+                        } else {
+                            "No regions match \"${uiState.searchQuery}\". Try clearing the filter."
+                        }
                         Text(
-                            text = "No regions match \"${uiState.searchQuery}\". Try clearing the filter.",
+                            text = emptyText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -343,6 +400,7 @@ private fun ServerNodeCard(
     isProbing: Boolean,
     hapticsEnabled: Boolean,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onLongPressOrDetails: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -468,18 +526,21 @@ private fun ServerNodeCard(
                                 color = statusColor
                             )
                         }
-                        Text(
-                            text = "Load: ${server.loadPercent?.let { "$it%" } ?: "—"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
+                        // Only show real backend-reported server load when actually available
+                        if (server.loadPercent != null) {
+                            Text(
+                                text = "Load: ${server.loadPercent}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
             }
 
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (isProbing) {
                     CircularProgressIndicator(
@@ -498,18 +559,39 @@ private fun ServerNodeCard(
                     )
                 }
 
-                IconButton(
-                    onClick = onLongPressOrDetails,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .testTag("server_details_${server.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = "Server details and WireGuard config",
-                        tint = AccentLavender,
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            if (hapticsEnabled) {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            }
+                            onToggleFavorite()
+                        },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("server_favorite_${server.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (server.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = if (server.isFavorite) "Remove favorite" else "Add to favorites",
+                            tint = if (server.isFavorite) WarningAmber else TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onLongPressOrDetails,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("server_details_${server.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Server details and WireGuard config",
+                            tint = AccentLavender,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -569,7 +651,6 @@ private fun ServerDetailAndConfigSheet(
             }
         }
 
-        // Actions Row: Probe Latency + Connect if Verified
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -593,7 +674,6 @@ private fun ServerDetailAndConfigSheet(
             }
         }
 
-        // Switch between Manual Peer Form & Raw WireGuard .conf Import
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassPillBadge(
                 text = "Peer Fields",

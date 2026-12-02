@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 
 enum class ServerCategory(val id: String, val label: String) {
     ALL("ALL", "All"),
+    FAVORITES("FAVORITES", "Favorites"),
     SECURE_CORE("SECURE_CORE", "Secure Core"),
     P2P("P2P", "P2P");
 
@@ -47,7 +48,10 @@ data class VpnServerEntity(
     val loadPercent: Int? = null, // Reported by verified backend only; null when unconfigured
     val status: String = ServerAvailabilityStatus.UNCONFIGURED.id,
     val isManualConfig: Boolean = false,
-    val lastVerifiedAt: Long? = null
+    val lastVerifiedAt: Long? = null,
+    val isFavorite: Boolean = false,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0
 ) {
     val isConfiguredAndAvailable: Boolean
         get() = status == ServerAvailabilityStatus.ONLINE.id &&

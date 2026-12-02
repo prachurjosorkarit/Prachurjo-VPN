@@ -17,6 +17,7 @@ import com.example.core.preferences.UserPreferencesRepository
 import com.example.core.security.WireGuardKeyManager
 import com.example.ui.theme.ThemeStyle
 import com.example.vpn.provisioning.ServerProvisioningRepository
+import com.example.vpn.provisioning.SmartSelectionResult
 import com.example.vpn.provisioning.SyncResult
 import com.example.vpn.service.NetworkChangeMonitor
 import com.example.vpn.service.UnderlyingNetworkStatus
@@ -39,6 +40,7 @@ data class ServersUiState(
     val selectedCategory: ServerCategory = ServerCategory.ALL,
     val selectedServerId: String = "us-nyc",
     val isSyncing: Boolean = false,
+    val isSmartSelecting: Boolean = false,
     val syncStatusMessage: String? = null,
     val probingServerId: String? = null
 )
@@ -77,6 +79,7 @@ class PrachurjoVpnViewModel(
     private val _searchQuery = MutableStateFlow("")
     private val _selectedCategory = MutableStateFlow(ServerCategory.ALL)
     private val _isSyncing = MutableStateFlow(false)
+    private val _isSmartSelecting = MutableStateFlow(false)
     private val _syncStatusMessage = MutableStateFlow<String?>(null)
     private val _probingServerId = MutableStateFlow<String?>(null)
 
@@ -86,19 +89,27 @@ class PrachurjoVpnViewModel(
     private val _anonymousDeviceId = MutableStateFlow(keyManager.getOrCreateAnonymousDeviceId())
     val anonymousDeviceId: StateFlow<String> = _anonymousDeviceId.asStateFlow()
 
+    private data class ServerActionStatus(
+        val isSyncing: Boolean,
+        val isSmartSelecting: Boolean,
+        val statusMessage: String?,
+        val probingServerId: String?
+    )
+
     val serversUiState: StateFlow<ServersUiState> = combine(
         serverRepository.serversFlow,
         _searchQuery,
         _selectedCategory,
         preferences,
-        combine(_isSyncing, _syncStatusMessage, _probingServerId) { syncing, msg, probing ->
-            Triple(syncing, msg, probing)
+        combine(_isSyncing, _isSmartSelecting, _syncStatusMessage, _probingServerId) { sync, smart, msg, probing ->
+            ServerActionStatus(sync, smart, msg, probing)
         }
-    ) { servers, query, category, prefs, statusTriple ->
+    ) { servers, query, category, prefs, action ->
         val trimmed = query.trim().lowercase()
         val filtered = servers.filter { node ->
             val matchesCategory = when (category) {
                 ServerCategory.ALL -> true
+                ServerCategory.FAVORITES -> node.isFavorite
                 ServerCategory.SECURE_CORE -> node.supportsSecureCore
                 ServerCategory.P2P -> node.supportsP2p
             }
@@ -114,9 +125,10 @@ class PrachurjoVpnViewModel(
             searchQuery = query,
             selectedCategory = category,
             selectedServerId = prefs.selectedServerId,
-            isSyncing = statusTriple.first,
-            syncStatusMessage = statusTriple.second,
-            probingServerId = statusTriple.third
+            isSyncing = action.isSyncing,
+            isSmartSelecting = action.isSmartSelecting,
+            syncStatusMessage = action.statusMessage,
+            probingServerId = action.probingServerId
         )
     }.stateIn(
         scope = viewModelScope,
@@ -173,7 +185,37 @@ class PrachurjoVpnViewModel(
         viewModelScope.launch {
             preferencesRepository.setSelectedServerId(serverId)
             tunnelController.clearError()
+            tunnelController.notifySystemSurfaces()
         }
+    }
+
+    fun toggleFavoriteServer(server: VpnServerEntity) {
+        viewModelScope.launch {
+            serverRepository.toggleFavorite(server.id, !server.isFavorite)
+        }
+    }
+
+    fun runSmartServerSelection() {
+        if (_isSmartSelecting.value) return
+        viewModelScope.launch {
+            _isSmartSelecting.value = true
+            _syncStatusMessage.value = "Measuring real latency across verified servers…"
+            when (val result = serverRepository.runSmartServerSelection()) {
+                is SmartSelectionResult.Selected -> {
+                    preferencesRepository.setSelectedServerId(result.bestServer.id)
+                    tunnelController.notifySystemSurfaces()
+                    _syncStatusMessage.value = result.reason
+                }
+                is SmartSelectionResult.NoAvailableServers -> {
+                    _syncStatusMessage.value = result.reason
+                }
+            }
+            _isSmartSelecting.value = false
+        }
+    }
+
+    fun setPassiveNetworkMonitor(active: Boolean) {
+        tunnelController.setPassiveMonitorActive(active)
     }
 
     fun connectSelectedServer() {
@@ -184,6 +226,7 @@ class PrachurjoVpnViewModel(
     fun connectSpecificServer(server: VpnServerEntity) {
         viewModelScope.launch {
             preferencesRepository.setSelectedServerId(server.id)
+            tunnelController.notifySystemSurfaces()
             tunnelController.connect(server)
         }
     }
@@ -212,6 +255,7 @@ class PrachurjoVpnViewModel(
                 is SyncResult.Success -> {
                     _syncStatusMessage.value =
                         "Synced ${result.totalCount} server nodes (${result.verifiedCount} verified online)."
+                    tunnelController.notifySystemSurfaces()
                 }
                 is SyncResult.Error -> {
                     _syncStatusMessage.value = result.message
@@ -252,6 +296,7 @@ class PrachurjoVpnViewModel(
             if (res.isSuccess) {
                 preferencesRepository.setSelectedServerId(serverId)
                 res.getOrNull()?.let { serverRepository.probeServerLatency(it) }
+                tunnelController.notifySystemSurfaces()
             }
             onResult(res)
         }
@@ -282,6 +327,7 @@ class PrachurjoVpnViewModel(
             if (saved.isSuccess) {
                 preferencesRepository.setSelectedServerId(serverId)
                 saved.getOrNull()?.let { serverRepository.probeServerLatency(it) }
+                tunnelController.notifySystemSurfaces()
             }
             onResult(saved)
         }
@@ -290,6 +336,7 @@ class PrachurjoVpnViewModel(
     fun clearManualServerEndpoint(serverId: String) {
         viewModelScope.launch {
             serverRepository.clearManualEndpoint(serverId)
+            tunnelController.notifySystemSurfaces()
         }
     }
 

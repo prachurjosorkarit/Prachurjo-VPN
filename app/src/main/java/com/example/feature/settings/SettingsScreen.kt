@@ -517,8 +517,9 @@ fun SettingsScreen(
                         "• Your WireGuard private key is generated locally and encrypted via Android Keystore.\n" +
                         "• Session statistics are stored only in your local Room database and can be cleared anytime.\n\n" +
                         "Important Infrastructure Limitation:\n" +
-                        "• Any WireGuard exit server you connect to (whether self-hosted or operated via a provisioning backend) technically observes your device's source IP, assigned tunnel IP, and encrypted-to-internet destination traffic.\n" +
-                        "• This app does NOT claim independently audited zero-logging; privacy guarantees depend on how your connected VPS and WireGuard backend are configured and operated.",
+                        "• The built-in Global Free (WARP) node registers your anonymous device public key with Cloudflare's public WARP WireGuard network (engage.cloudflareclient.com:2408) and is subject to Cloudflare's privacy terms.\n" +
+                        "• Any WireGuard exit server you connect to (whether WARP, self-hosted, or operated via a provisioning backend) technically observes your device's source IP, assigned tunnel IP, and encrypted-to-internet destination traffic.\n" +
+                        "• This app does NOT claim independently audited zero-logging; privacy guarantees depend on how your connected exit server or WireGuard backend is operated.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )

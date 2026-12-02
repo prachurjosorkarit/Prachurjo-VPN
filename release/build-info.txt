@@ -1,0 +1,55 @@
+PRACHURJO VPN — ANDROID APK BUILD INFORMATION
+=============================================
+
+Build Status       : SUCCESS
+APK File Name      : PrachurjoVPN.apk
+APK File Size      : 33,526,352 bytes (31.97 MB)
+SHA-256 Checksum   : d6bbb1d5e972369d90c9ccb9123b9a65c6d574ac5c4f8f9b90f69632593bb7d0
+APK Version        : 1.0
+Version Code       : 1
+Package Name       : com.aistudio.prachurjovpn.kxmzqr
+Build Type         : Debug (signed with debug.keystore; release signing keystore/credentials not configured in environment)
+Min SDK            : 24 (Android 7.0)
+Target SDK         : 36 (Android 16)
+Compile SDK        : 36.1
+Build Date         : 2026-12-02 05:27:22 UTC
+Exact APK Location : /app/applet/release/PrachurjoVPN.apk
+Gradle Output Path : /app/applet/app/build/outputs/apk/debug/app-debug.apk
+Gradle Build Result: BUILD SUCCESSFUL (gradle clean :app:assembleDebug — 7s; gradle :app:testDebugUnitTest — 15s)
+
+IMPLEMENTED FEATURES
+--------------------
+1. Built-in Global Free (WARP) WireGuard Server:
+   - Ready to connect out of the box with one tap (no account or login required).
+   - Registers the device's locally-generated Curve25519 public key anonymously with Cloudflare's public WARP WireGuard API (engage.cloudflareclient.com:2408).
+   - 8 additional regional WireGuard slots remain available for self-hosted/provisioning backend deployment.
+
+2. Android Quick Settings VPN Toggle (TileService):
+   - Custom Prachurjo VPN Quick Settings tile synced with the real WireGuard GoBackend tunnel.
+   - One-tap connect/disconnect even when the app is closed; shows active state and selected server name.
+   - Automatically prompts Android VpnService permission if consent has not yet been granted.
+
+3. Android Home Screen Widget (AppWidgetProvider):
+   - Liquid Glass dark purple widget with Prachurjo VPN branding, live status, selected server, native low-battery Chronometer duration, and one-tap Connect/Disconnect button.
+   - Resizable layout synchronized automatically with real tunnel state changes.
+
+4. Smart Server Selection & Favorites:
+   - Concurrent real TCP RTT latency measurement across available servers.
+   - Ranks nodes using real measured latency, real backend load (only when reported by backend), and favorite preference. Never displays fake ping or fake load.
+
+5. Interactive Animated 3D Server Globe:
+   - 60 FPS Compose Canvas 3D Earth with drag rotation, pinch-to-zoom, tap-to-select server markers, animated purple connection arcs, and selected-node highlighting.
+
+6. Live Network Monitor:
+   - Real-time upload/download throughput graph, peak speeds, cumulative transferred data, connection duration, selected server, and real public IP inspection.
+   - Uses WireGuard GoBackend statistics when connected and live Android TrafficStats when disconnected on the Statistics screen.
+
+7. Core WireGuard Engine & Security:
+   - Official WireGuard Android userspace tunnel (com.wireguard.android:tunnel:1.0.20230706).
+   - Hardware-backed Android Keystore AES-256-GCM encryption for Curve25519 private keys.
+   - DNS/IPv4/IPv6 leak test, system Kill Switch shortcut, and pure black + purple iOS Liquid Glass design.
+
+KNOWN NOTES
+-----------
+- This APK is a Debug build because release keystore credentials (KEYSTORE_PATH / STORE_PASSWORD / KEY_PASSWORD) were not present in the build environment. To generate a Play Store release APK/AAB, configure signing credentials via environment variables and run `gradle :app:assembleRelease` or export from Android Studio / AI Studio.
+- The Global Free (WARP) node routes traffic through Cloudflare's public WARP WireGuard network (subject to Cloudflare's privacy terms and regional network accessibility).

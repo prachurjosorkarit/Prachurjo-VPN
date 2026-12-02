@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
@@ -33,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.database.VpnServerEntity
 import com.example.core.database.VpnSessionEntity
+import com.example.core.design.GlassPillBadge
 import com.example.core.design.LiquidGlassCard
 import com.example.core.design.TelemetryFormatters
 import com.example.feature.StatisticsUiState
@@ -70,10 +73,17 @@ fun StatisticsScreen(
     connectionState: VpnConnectionState,
     selectedServer: VpnServerEntity?,
     publicIp: String?,
+    onSetLiveMonitorActive: (Boolean) -> Unit,
     onRunLeakTest: () -> Unit,
     bottomBarClearance: PaddingValues,
     modifier: Modifier = Modifier
 ) {
+    // Enable real foreground device TrafficStats sampling only while Statistics screen is visible
+    DisposableEffect(Unit) {
+        onSetLiveMonitorActive(true)
+        onDispose { onSetLiveMonitorActive(false) }
+    }
+
     val liveUp = uiState.telemetry.uploadBytesPerSec
     val liveDown = uiState.telemetry.downloadBytesPerSec
     val totalUp = uiState.totalHistoricalUploaded + uiState.telemetry.sessionUploadedBytes
@@ -94,25 +104,36 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "stats_header") {
-            Column(
+            Row(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
-                    .fillMaxWidth()
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Network Statistics",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = Color.White
-                )
-                Text(
-                    text = "Real WireGuard tunnel counters & DNS / IP leak diagnostics",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Live Network Monitor",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Real-time throughput, session totals & leak diagnostics",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                GlassPillBadge(
+                    text = if (uiState.telemetry.isTunnelEncrypted) "Encrypted" else "Device Live",
+                    icon = Icons.Rounded.MonitorHeart,
+                    dotColor = if (uiState.telemetry.isTunnelEncrypted) SuccessGreen else AccentLavender,
+                    accentColor = if (uiState.telemetry.isTunnelEncrypted) SuccessGreen else PrimaryPurple,
+                    modifier = Modifier.testTag("monitor_source_pill")
                 )
             }
         }
 
-        // Live Speed & Lifetime Totals Grid
+        // Live Speed, Peak & Cumulative Totals Grid
         item(key = "speed_totals_grid") {
             Row(
                 modifier = Modifier
@@ -126,7 +147,7 @@ fun StatisticsScreen(
                     accentColor = SecondaryPurple,
                     contentPadding = 16.dp
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Rounded.ArrowUpward, contentDescription = null, tint = SecondaryPurple, modifier = Modifier.size(16.dp))
                             Text("UPLOAD", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
@@ -140,7 +161,12 @@ fun StatisticsScreen(
                             color = Color.White
                         )
                         Text(
-                            text = "Cumulative: ${TelemetryFormatters.formatBytes(totalUp)}",
+                            text = "Peak: ${TelemetryFormatters.formatSpeed(uiState.telemetry.peakUploadBytesPerSec)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "Total: ${TelemetryFormatters.formatBytes(totalUp)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentLavender
                         )
@@ -153,7 +179,7 @@ fun StatisticsScreen(
                     accentColor = SuccessGreen,
                     contentPadding = 16.dp
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Rounded.ArrowDownward, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
                             Text("DOWNLOAD", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
@@ -167,7 +193,12 @@ fun StatisticsScreen(
                             color = Color.White
                         )
                         Text(
-                            text = "Cumulative: ${TelemetryFormatters.formatBytes(totalDown)}",
+                            text = "Peak: ${TelemetryFormatters.formatSpeed(uiState.telemetry.peakDownloadBytesPerSec)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "Total: ${TelemetryFormatters.formatBytes(totalDown)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = SuccessGreen
                         )
@@ -176,7 +207,7 @@ fun StatisticsScreen(
             }
         }
 
-        // Real-Time Throughput Chart (Canvas)
+        // Real-Time Smooth Cubic-Bezier Throughput Graph
         item(key = "live_chart") {
             LiquidGlassCard(
                 modifier = Modifier
@@ -184,6 +215,8 @@ fun StatisticsScreen(
                     .fillMaxWidth()
                     .testTag("statistics_throughput_chart"),
                 cornerRadius = 22.dp,
+                highlightBorder = uiState.telemetry.isTunnelEncrypted,
+                accentColor = if (uiState.telemetry.isTunnelEncrypted) SuccessGreen else PrimaryPurple,
                 contentPadding = 16.dp
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -192,11 +225,18 @@ fun StatisticsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Live Tunnel Throughput",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
-                        )
+                        Column {
+                            Text(
+                                text = "Real-Time Throughput Graph",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White
+                            )
+                            Text(
+                                text = uiState.telemetry.measurementSource,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             ChartLegendDot(label = "Down", color = SuccessGreen)
                             ChartLegendDot(label = "Up", color = SecondaryPurple)
@@ -207,23 +247,21 @@ fun StatisticsScreen(
                         samples = uiState.telemetry.recentSamples,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(145.dp)
+                            .height(160.dp)
                     )
 
+                    // Live Context Row: Duration, Server, Public IP
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.04f))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Duration: ${TelemetryFormatters.formatDuration(durationSec)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
-                        )
-                        Text(
-                            text = "IP: ${publicIp ?: "—"} • ${selectedServer?.city ?: "None"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AccentLavender
-                        )
+                        MonitorMiniMeta("DURATION", TelemetryFormatters.formatDuration(durationSec))
+                        MonitorMiniMeta("VPN SERVER", selectedServer?.city ?: "None")
+                        MonitorMiniMeta("PUBLIC IP", publicIp ?: "—")
                     }
                 }
             }
@@ -351,6 +389,18 @@ fun StatisticsScreen(
 }
 
 @Composable
+private fun MonitorMiniMeta(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+            color = Color.White
+        )
+    }
+}
+
+@Composable
 private fun ChartLegendDot(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
@@ -386,7 +436,7 @@ private fun ThroughputWaveformCanvas(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Connect a WireGuard tunnel to plot live traffic",
+                text = "Sampling live network interface…",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -400,67 +450,95 @@ private fun ThroughputWaveformCanvas(
             .toFloat()
     }
 
-    Canvas(
+    Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(Color.White.copy(alpha = 0.03f))
-            .padding(vertical = 10.dp, horizontal = 6.dp)
     ) {
-        val w = size.width
-        val h = size.height
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 12.dp, horizontal = 8.dp)
+        ) {
+            val w = size.width
+            val h = size.height
 
-        // Subtle horizontal grid lines
-        for (i in 1..3) {
-            val y = h * (i / 4f)
-            drawLine(
-                color = Color.White.copy(alpha = 0.06f),
-                start = Offset(0f, y),
-                end = Offset(w, y),
-                strokeWidth = 1f
-            )
-        }
-
-        val stepX = w / (samples.size - 1).coerceAtLeast(1)
-
-        val downPath = Path()
-        val downFill = Path()
-        val upPath = Path()
-
-        samples.forEachIndexed { index, sample ->
-            val x = index * stepX
-            val yDown = h - (sample.downloadBytesPerSec / maxRate).coerceIn(0f, 1f) * (h * 0.88f)
-            val yUp = h - (sample.uploadBytesPerSec / maxRate).coerceIn(0f, 1f) * (h * 0.88f)
-            if (index == 0) {
-                downPath.moveTo(x, yDown)
-                downFill.moveTo(x, h)
-                downFill.lineTo(x, yDown)
-                upPath.moveTo(x, yUp)
-            } else {
-                downPath.lineTo(x, yDown)
-                downFill.lineTo(x, yDown)
-                upPath.lineTo(x, yUp)
+            for (i in 1..3) {
+                val y = h * (i / 4f)
+                drawLine(
+                    color = Color.White.copy(alpha = 0.06f),
+                    start = Offset(0f, y),
+                    end = Offset(w, y),
+                    strokeWidth = 1f
+                )
             }
-        }
-        downFill.lineTo(w, h)
-        downFill.close()
 
-        drawPath(
-            path = downFill,
-            brush = Brush.verticalGradient(
-                colors = listOf(SuccessGreen.copy(alpha = 0.28f), Color.Transparent)
+            val stepX = w / (samples.size - 1).coerceAtLeast(1)
+            val downPoints = samples.mapIndexed { i, s ->
+                Offset(i * stepX, h - (s.downloadBytesPerSec / maxRate).coerceIn(0f, 1f) * (h * 0.88f))
+            }
+            val upPoints = samples.mapIndexed { i, s ->
+                Offset(i * stepX, h - (s.uploadBytesPerSec / maxRate).coerceIn(0f, 1f) * (h * 0.88f))
+            }
+
+            val downPath = buildSmoothCurvePath(downPoints)
+            val downFill = buildSmoothCurvePath(downPoints).apply {
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            val upPath = buildSmoothCurvePath(upPoints)
+
+            drawPath(
+                path = downFill,
+                brush = Brush.verticalGradient(
+                    colors = listOf(SuccessGreen.copy(alpha = 0.30f), Color.Transparent)
+                )
             )
-        )
-        drawPath(
-            path = downPath,
-            color = SuccessGreen,
-            style = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
-        )
-        drawPath(
-            path = upPath,
-            color = SecondaryPurple,
-            style = Stroke(width = 2.0f * density, cap = StrokeCap.Round)
+            drawPath(
+                path = downPath,
+                color = SuccessGreen,
+                style = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
+            )
+            drawPath(
+                path = upPath,
+                color = SecondaryPurple,
+                style = Stroke(width = 2.0f * density, cap = StrokeCap.Round)
+            )
+
+            // Glowing live endpoint markers
+            val lastDown = downPoints.last()
+            drawCircle(color = SuccessGreen.copy(alpha = 0.35f), radius = 6f * density, center = lastDown)
+            drawCircle(color = SuccessGreen, radius = 2.8f * density, center = lastDown)
+
+            val lastUp = upPoints.last()
+            drawCircle(color = SecondaryPurple.copy(alpha = 0.35f), radius = 5.5f * density, center = lastUp)
+            drawCircle(color = SecondaryPurple, radius = 2.5f * density, center = lastUp)
+        }
+
+        // Dynamic Y-axis peak scale indicator
+        Text(
+            text = "Scale: ${TelemetryFormatters.formatSpeed(maxRate.toLong())}",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondary.copy(alpha = 0.75f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         )
     }
+}
+
+private fun buildSmoothCurvePath(points: List<Offset>): Path {
+    val path = Path()
+    if (points.isEmpty()) return path
+    path.moveTo(points.first().x, points.first().y)
+    for (i in 1 until points.size) {
+        val prev = points[i - 1]
+        val curr = points[i]
+        val midX = (prev.x + curr.x) / 2f
+        path.cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+    }
+    return path
 }
 
 @Composable

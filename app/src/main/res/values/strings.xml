@@ -58,4 +58,9 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="developer_title">Developer Profile</string>
+
+    <!-- Widget & Advanced Features -->
+    <string name="widget_description">One-tap WireGuard VPN status, selected server, duration, and quick toggle widget.</string>
+    <string name="smart_select_best">Smart Select</string>
+    <string name="globe_title">Interactive 3D Server Globe</string>
 </resources>

@@ -61,7 +61,7 @@ data class UserPreferences(
     val reduceMotion: Boolean = false,
     val animationIntensity: AnimationIntensity = AnimationIntensity.FULL,
     val themeStyle: ThemeStyle = ThemeStyle.PURE_BLACK,
-    val selectedServerId: String = "us-nyc",
+    val selectedServerId: String = "cf-warp-global",
     val provisioningBaseUrl: String = "",
     val dashboardCardOrder: List<DashboardCardId> = DashboardCardId.defaultOrder
 )
@@ -78,7 +78,7 @@ class UserPreferencesRepository(private val context: Context) {
             reduceMotion = prefs[REDUCE_MOTION] ?: false,
             animationIntensity = AnimationIntensity.fromId(prefs[ANIMATION_INTENSITY] ?: "full"),
             themeStyle = ThemeStyle.fromId(prefs[THEME_STYLE] ?: ThemeStyle.PURE_BLACK.id),
-            selectedServerId = prefs[SELECTED_SERVER_ID] ?: "us-nyc",
+            selectedServerId = prefs[SELECTED_SERVER_ID] ?: "cf-warp-global",
             provisioningBaseUrl = prefs[PROVISIONING_BASE_URL] ?: "",
             dashboardCardOrder = DashboardCardId.decodeOrder(prefs[DASHBOARD_CARD_ORDER])
         )

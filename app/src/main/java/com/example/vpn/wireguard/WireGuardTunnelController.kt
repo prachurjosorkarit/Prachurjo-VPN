@@ -2,6 +2,7 @@ package com.example.vpn.wireguard
 
 import android.content.Context
 import android.content.Intent
+import android.net.TrafficStats
 import android.net.VpnService
 import com.example.core.database.VpnServerEntity
 import com.example.core.database.VpnSessionDao
@@ -12,9 +13,11 @@ import com.example.core.security.WireGuardKeyManager
 import com.example.vpn.provisioning.ServerProvisioningRepository
 import com.example.vpn.service.NetworkChangeMonitor
 import com.example.vpn.service.PrachurjoTunnelForegroundService
+import com.example.vpn.tile.PrachurjoQuickSettingsTileService
 import com.example.vpn.tunnel.LiveTrafficTelemetry
 import com.example.vpn.tunnel.TrafficTelemetrySample
 import com.example.vpn.tunnel.VpnConnectionState
+import com.example.vpn.widget.PrachurjoVpnWidgetProvider
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import kotlinx.coroutines.CoroutineScope
@@ -31,11 +34,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Coordinates the official WireGuard Android [GoBackend] tunnel lifecycle, real tunnel statistics
- * polling (`GoBackend.getStatistics`), session history recording in Room, foreground notification
- * updates, and network-change auto-reconnection.
+ * Coordinates the official WireGuard Android [GoBackend] tunnel lifecycle, real tunnel & device
+ * traffic monitoring (`GoBackend.getStatistics` when connected, `TrafficStats` when monitoring
+ * device traffic while idle), session persistence in Room, foreground notifications,
+ * Quick Settings Tile synchronization, Home Screen Widget updates, and auto-reconnection.
  *
- * Strictly never fakes connection states or traffic speeds.
+ * Strictly never fabricates connection states or traffic speeds.
  */
 class WireGuardTunnelController(
     private val context: Context,
@@ -69,6 +73,7 @@ class WireGuardTunnelController(
     val publicIp: StateFlow<String?> = _publicIp.asStateFlow()
 
     private var statsJob: Job? = null
+    private var passiveMonitorJob: Job? = null
     private var activeServer: VpnServerEntity? = null
     private var sessionStartMillis: Long = 0L
     private var lastRxBytes: Long = 0L
@@ -82,12 +87,81 @@ class WireGuardTunnelController(
                 if (prefs.autoReconnect && server != null &&
                     _connectionState.value is VpnConnectionState.Connected
                 ) {
-                    // Refresh public IP after network switch while tunnel recovers
                     refreshPublicIp()
                 }
             }
         }
         scope.launch { refreshPublicIp() }
+    }
+
+    private fun updateState(newState: VpnConnectionState) {
+        _connectionState.value = newState
+        notifySystemSurfaces()
+    }
+
+    fun notifySystemSurfaces() {
+        PrachurjoQuickSettingsTileService.requestTileUpdate(context)
+        PrachurjoVpnWidgetProvider.updateAllWidgets(context)
+    }
+
+    /**
+     * Enables real device-level Android TrafficStats sampling ONLY while the user is actively
+     * viewing the Live Network Monitor while disconnected — zero background battery drain.
+     */
+    fun setPassiveMonitorActive(active: Boolean) {
+        if (!active) {
+            passiveMonitorJob?.cancel()
+            passiveMonitorJob = null
+            return
+        }
+        if (_connectionState.value is VpnConnectionState.Connected) return
+        if (passiveMonitorJob?.isActive == true) return
+
+        passiveMonitorJob = scope.launch {
+            var prevRx = safeTrafficStat { TrafficStats.getTotalRxBytes() }
+            var prevTx = safeTrafficStat { TrafficStats.getTotalTxBytes() }
+            var peakUp = 0L
+            var peakDown = 0L
+
+            while (isActive && _connectionState.value !is VpnConnectionState.Connected) {
+                delay(1000L)
+                val nowRx = safeTrafficStat { TrafficStats.getTotalRxBytes() }
+                val nowTx = safeTrafficStat { TrafficStats.getTotalTxBytes() }
+                if (prevRx != null && nowRx != null && prevTx != null && nowTx != null) {
+                    val deltaRx = (nowRx - prevRx).coerceAtLeast(0L)
+                    val deltaTx = (nowTx - prevTx).coerceAtLeast(0L)
+                    peakDown = maxOf(peakDown, deltaRx)
+                    peakUp = maxOf(peakUp, deltaTx)
+                    val existing = _telemetry.value.recentSamples
+                    val updatedSamples = (existing + TrafficTelemetrySample(
+                        timestampMillis = System.currentTimeMillis(),
+                        uploadBytesPerSec = deltaTx,
+                        downloadBytesPerSec = deltaRx
+                    )).takeLast(60)
+
+                    _telemetry.value = LiveTrafficTelemetry(
+                        uploadBytesPerSec = deltaTx,
+                        downloadBytesPerSec = deltaRx,
+                        peakUploadBytesPerSec = peakUp,
+                        peakDownloadBytesPerSec = peakDown,
+                        sessionUploadedBytes = 0L,
+                        sessionDownloadedBytes = 0L,
+                        recentSamples = updatedSamples,
+                        measurementSource = "Device Interface (VPN Off)",
+                        isTunnelEncrypted = false
+                    )
+                }
+                prevRx = nowRx
+                prevTx = nowTx
+            }
+        }
+    }
+
+    private inline fun safeTrafficStat(block: () -> Long): Long? {
+        return runCatching {
+            val value = block()
+            if (value == TrafficStats.UNSUPPORTED.toLong() || value < 0L) null else value
+        }.getOrNull()
     }
 
     /**
@@ -109,25 +183,34 @@ class WireGuardTunnelController(
             val prefs = preferencesRepository.preferencesFlow.first()
 
             if (!server.isConfiguredAndAvailable && prefs.provisioningBaseUrl.isBlank()) {
-                _connectionState.value = VpnConnectionState.Error(
-                    message = "${server.countryName} (${server.city}) has no verified WireGuard endpoint yet. Configure a backend URL in Settings or import a WireGuard endpoint on the Servers tab.",
-                    server = server
+                updateState(
+                    VpnConnectionState.Error(
+                        message = "${server.countryName} (${server.city}) has no verified WireGuard endpoint yet. Configure a backend URL in Settings or import a WireGuard endpoint on the Servers tab.",
+                        server = server
+                    )
                 )
                 return@launch
             }
 
             if (prepareVpnPermission() != null) {
-                _connectionState.value = VpnConnectionState.Error(
-                    message = "Android VPN permission is required before starting the WireGuard tunnel.",
-                    server = server
+                updateState(
+                    VpnConnectionState.Error(
+                        message = "Android VPN permission is required before starting the WireGuard tunnel.",
+                        server = server
+                    )
                 )
                 return@launch
             }
 
-            _connectionState.value = VpnConnectionState.Connecting(
-                server = server,
-                stageLabel = "Provisioning WireGuard peer…",
-                progress = 0.30f
+            passiveMonitorJob?.cancel()
+            passiveMonitorJob = null
+
+            updateState(
+                VpnConnectionState.Connecting(
+                    server = server,
+                    stageLabel = "Provisioning WireGuard peer…",
+                    progress = 0.30f
+                )
             )
             PrachurjoTunnelForegroundService.startOrUpdate(
                 context = context,
@@ -135,30 +218,35 @@ class WireGuardTunnelController(
                 subtitle = "${server.countryName} • ${server.city}"
             )
 
-            // Step 1: Resolve provisioned peer (manual or remote HTTPS provisioning backend)
             val resolvedServer = provisioningRepository.provisionDeviceForServer(
                 baseUrl = prefs.provisioningBaseUrl,
                 server = server
             ).getOrElse { ex ->
                 PrachurjoTunnelForegroundService.stop(context)
-                _connectionState.value = VpnConnectionState.Error(
-                    message = ex.localizedMessage ?: "Failed to provision WireGuard configuration.",
-                    server = server
+                updateState(
+                    VpnConnectionState.Error(
+                        message = ex.localizedMessage ?: "Failed to provision WireGuard configuration.",
+                        server = server
+                    )
                 )
                 return@launch
             }
 
-            _connectionState.value = VpnConnectionState.Connecting(
-                server = resolvedServer,
-                stageLabel = "Generating encrypted tunnel configuration…",
-                progress = 0.62f
+            updateState(
+                VpnConnectionState.Connecting(
+                    server = resolvedServer,
+                    stageLabel = "Generating encrypted tunnel configuration…",
+                    progress = 0.62f
+                )
             )
 
             val keyPair = runCatching { keyManager.getOrCreateKeyPair() }.getOrElse { ex ->
                 PrachurjoTunnelForegroundService.stop(context)
-                _connectionState.value = VpnConnectionState.Error(
-                    message = ex.localizedMessage ?: "Unable to access Android Keystore key pair.",
-                    server = resolvedServer
+                updateState(
+                    VpnConnectionState.Error(
+                        message = ex.localizedMessage ?: "Unable to access Android Keystore key pair.",
+                        server = resolvedServer
+                    )
                 )
                 return@launch
             }
@@ -170,17 +258,21 @@ class WireGuardTunnelController(
                 customDns = prefs.customDns
             ).getOrElse { ex ->
                 PrachurjoTunnelForegroundService.stop(context)
-                _connectionState.value = VpnConnectionState.Error(
-                    message = ex.localizedMessage ?: "Invalid WireGuard tunnel configuration.",
-                    server = resolvedServer
+                updateState(
+                    VpnConnectionState.Error(
+                        message = ex.localizedMessage ?: "Invalid WireGuard tunnel configuration.",
+                        server = resolvedServer
+                    )
                 )
                 return@launch
             }
 
-            _connectionState.value = VpnConnectionState.Connecting(
-                server = resolvedServer,
-                stageLabel = "Establishing WireGuard tunnel…",
-                progress = 0.85f
+            updateState(
+                VpnConnectionState.Connecting(
+                    server = resolvedServer,
+                    stageLabel = "Establishing WireGuard tunnel…",
+                    progress = 0.85f
+                )
             )
 
             val bringUpResult = runCatching {
@@ -193,12 +285,17 @@ class WireGuardTunnelController(
                     sessionStartMillis = System.currentTimeMillis()
                     lastRxBytes = 0L
                     lastTxBytes = 0L
-                    _telemetry.value = LiveTrafficTelemetry()
-                    _connectionState.value = VpnConnectionState.Connected(
-                        server = resolvedServer,
-                        connectedAtMillis = sessionStartMillis,
-                        durationSeconds = 0L,
-                        assignedAddress = resolvedServer.assignedAddressCidr.orEmpty()
+                    _telemetry.value = LiveTrafficTelemetry(
+                        measurementSource = "WireGuard Tunnel (Encrypted)",
+                        isTunnelEncrypted = true
+                    )
+                    updateState(
+                        VpnConnectionState.Connected(
+                            server = resolvedServer,
+                            connectedAtMillis = sessionStartMillis,
+                            durationSeconds = 0L,
+                            assignedAddress = resolvedServer.assignedAddressCidr.orEmpty()
+                        )
                     )
                     PrachurjoTunnelForegroundService.startOrUpdate(
                         context = context,
@@ -209,16 +306,20 @@ class WireGuardTunnelController(
                     refreshPublicIp()
                 } else {
                     PrachurjoTunnelForegroundService.stop(context)
-                    _connectionState.value = VpnConnectionState.Error(
-                        message = "WireGuard backend returned DOWN state.",
-                        server = resolvedServer
+                    updateState(
+                        VpnConnectionState.Error(
+                            message = "WireGuard backend returned DOWN state.",
+                            server = resolvedServer
+                        )
                     )
                 }
             }.onFailure { ex ->
                 PrachurjoTunnelForegroundService.stop(context)
-                _connectionState.value = VpnConnectionState.Error(
-                    message = ex.localizedMessage ?: "Failed to bring up WireGuard tunnel.",
-                    server = resolvedServer
+                updateState(
+                    VpnConnectionState.Error(
+                        message = ex.localizedMessage ?: "Failed to bring up WireGuard tunnel.",
+                        server = resolvedServer
+                    )
                 )
             }
         }
@@ -228,7 +329,7 @@ class WireGuardTunnelController(
         scope.launch {
             val current = _connectionState.value
             if (current is VpnConnectionState.Disconnected) return@launch
-            _connectionState.value = VpnConnectionState.Disconnecting
+            updateState(VpnConnectionState.Disconnecting)
             statsJob?.cancel()
             statsJob = null
 
@@ -241,13 +342,15 @@ class WireGuardTunnelController(
 
     fun clearError() {
         if (_connectionState.value is VpnConnectionState.Error) {
-            _connectionState.value = VpnConnectionState.Disconnected
+            updateState(VpnConnectionState.Disconnected)
         }
     }
 
     private fun startRealStatisticsPolling(server: VpnServerEntity) {
         statsJob?.cancel()
         statsJob = scope.launch {
+            var peakUp = 0L
+            var peakDown = 0L
             while (isActive && _connectionState.value is VpnConnectionState.Connected) {
                 delay(1000L)
                 val now = System.currentTimeMillis()
@@ -262,24 +365,31 @@ class WireGuardTunnelController(
                 lastRxBytes = totalRx
                 lastTxBytes = totalTx
 
+                peakUp = maxOf(peakUp, deltaTx)
+                peakDown = maxOf(peakDown, deltaRx)
+
                 val existingSamples = _telemetry.value.recentSamples
                 val updatedSamples = (existingSamples + TrafficTelemetrySample(
                     timestampMillis = now,
                     uploadBytesPerSec = deltaTx,
                     downloadBytesPerSec = deltaRx
-                )).takeLast(30)
+                )).takeLast(60)
 
                 _telemetry.value = LiveTrafficTelemetry(
                     uploadBytesPerSec = deltaTx,
                     downloadBytesPerSec = deltaRx,
+                    peakUploadBytesPerSec = peakUp,
+                    peakDownloadBytesPerSec = peakDown,
                     sessionUploadedBytes = totalTx,
                     sessionDownloadedBytes = totalRx,
                     recentSamples = updatedSamples,
-                    measurementSource = "WireGuard Tunnel"
+                    measurementSource = "WireGuard Tunnel (Encrypted)",
+                    isTunnelEncrypted = true
                 )
 
                 val current = _connectionState.value
                 if (current is VpnConnectionState.Connected) {
+                    // Do not trigger widget broadcast every second (widget uses zero-wakeup native Chronometer)
                     _connectionState.value = current.copy(durationSeconds = durationSec)
                 }
 
@@ -323,7 +433,7 @@ class WireGuardTunnelController(
         lastRxBytes = 0L
         lastTxBytes = 0L
         _telemetry.value = LiveTrafficTelemetry()
-        _connectionState.value = VpnConnectionState.Disconnected
+        updateState(VpnConnectionState.Disconnected)
         PrachurjoTunnelForegroundService.stop(context)
         refreshPublicIp()
     }
@@ -335,6 +445,14 @@ class WireGuardTunnelController(
             bytesPerSec >= 1_000_000L -> String.format("%.1f MB/s", bytesPerSec / 1_000_000.0)
             bytesPerSec >= 1_000L -> String.format("%.1f KB/s", bytesPerSec / 1_000.0)
             else -> "$bytesPerSec B/s"
+        }
+
+        /**
+         * Pure helper for deterministic throughput delta calculation and testing.
+         */
+        fun computeDeltaBytesPerSec(previousBytes: Long, currentBytes: Long, elapsedMillis: Long): Long {
+            if (elapsedMillis <= 0L || currentBytes < previousBytes) return 0L
+            return ((currentBytes - previousBytes) * 1000L) / elapsedMillis
         }
     }
 }
