@@ -1,0 +1,6 @@
+{
+  "name": "Prachurjo VPN",
+  "description": "Free WireGuard Android VPN application with pure black purple liquid glass UI, real WireGuard tunnel engine, network telemetry, and provisioning infrastructure.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

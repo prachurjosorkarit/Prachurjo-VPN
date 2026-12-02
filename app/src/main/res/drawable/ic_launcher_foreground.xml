@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer orbital glow ring inside 66dp safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z"
+        android:strokeColor="#66C4A5FF"
+        android:strokeWidth="2.2" />
+
+    <!-- Bold geometric shield silhouette -->
+    <path android:pathData="M54,26 L76,35 V53 C76,66.5 66.5,77.8 54,82 C41.5,77.8 32,66.5 32,53 V35 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="76"
+                android:endY="82"
+                android:startX="32"
+                android:startY="26"
+                android:type="linear">
+                <item android:color="#FFC4A5FF" android:offset="0.0" />
+                <item android:color="#FF9065F5" android:offset="0.5" />
+                <item android:color="#FF6538D8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner glass shield highlight -->
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M54,30 L71.5,37.2 V52.5 C71.5,63.2 63.9,72.4 54,76 C44.1,72.4 36.5,63.2 36.5,52.5 V37.2 Z" />
+
+    <!-- Stylized 'P' / Globe keyway emblem in crisp white -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M45,42 H56 C61.5,42 65.5,45.6 65.5,50.8 C65.5,56 61.5,59.6 56,59.6 H51 V68 H45 Z M51,47.5 V54.1 H55.6 C58.1,54.1 59.6,52.8 59.6,50.8 C59.6,48.8 58.1,47.5 55.6,47.5 Z" />
+</vector>

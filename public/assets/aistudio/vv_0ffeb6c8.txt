@@ -1,0 +1,557 @@
+PROJECT: PRACHURJO VPN
+
+FULL PROFESSIONAL ANDROID VPN APPLICATION
+
+Act as a Senior Android Developer, UI/UX Designer, Kotlin Engineer and VPN Infrastructure Engineer.
+
+Build a complete, production-quality Android VPN application named Prachurjo VPN.
+
+IMPORTANT: Use the attached reference screenshot as the primary visual design reference. Recreate its UI as closely as possible while maintaining excellent Android usability.
+
+Do not create a basic demo or static UI prototype. Build a functional Android application with a real VPN connection system.
+
+1. APP INFORMATION
+
+App Name: Prachurjo VPN
+
+Developer: Prachurjo Sorkar Porosh
+
+Platform: Android
+
+Business Model: 100% Free VPN
+
+Authentication: No Login, No Registration
+
+VPN Protocol: WireGuard
+
+UI Style: Premium iOS-inspired Liquid Glass
+
+Primary Color: Purple
+
+Background: Pure Black
+
+Copyright: © 2026 Prachurjo VPN. All rights reserved.
+
+2. TECHNOLOGY STACK
+
+Use:
+
+- Kotlin
+- Jetpack Compose
+- Material 3
+- WireGuard Android Tunnel
+- Lottie Animations
+- Kotlin Coroutines
+- StateFlow
+- Room Database
+- DataStore Preferences
+- Android Foreground Service
+- Android VpnService
+- Retrofit
+- OkHttp
+- Navigation Compose
+- Custom Canvas Animations
+
+Use clean architecture with MVVM.
+
+3. DESIGN SYSTEM
+
+Recreate the attached reference screenshot.
+
+Visual requirements:
+
+- Pure black background.
+- Purple and violet gradient accents.
+- Premium glassmorphism cards.
+- Transparent surfaces.
+- Subtle background blur.
+- Soft purple shadows.
+- Rounded glass buttons.
+- Premium typography.
+- Smooth transitions.
+- Minimal iOS-inspired interface.
+- Consistent spacing and padding.
+
+Color Palette:
+
+Background: #050505
+Surface: #151515
+Primary Purple: #9065F5
+Secondary Purple: #B18AFF
+Accent: #C4A5FF
+Glass Border: #FFFFFF20
+Text Primary: #FFFFFF
+Text Secondary: #A5A5A5
+Success: #35D59A
+Error: #FF5252
+
+Create reusable design components.
+
+4. HOME SCREEN
+
+Create a premium VPN dashboard.
+
+TOP SECTION:
+
+- Connection status indicator.
+- Small status icon.
+- Premium Pro-style badge without requiring payment.
+- Settings shortcut.
+
+CENTER SECTION:
+
+- Large animated VPN Orb.
+- Glowing purple circular waves.
+- Animated 3D-style Earth globe.
+- Multiple animated particle layers.
+- Smooth continuous rotation.
+- Dynamic glow effects.
+
+DISCONNECTED STATE:
+
+- Show Earth inside animated purple orb.
+- Display "Not Connected".
+- Show subtle idle animation.
+
+CONNECTING STATE:
+
+- Show rotating circular waves.
+- Display "Connecting...".
+- Show connection progress when available.
+
+CONNECTED STATE:
+
+- Display "Connected".
+- Show live connection duration inside the orb.
+- Change orb lighting.
+- Display smooth success animation.
+
+5. VPN CONTROL CARD
+
+Create a premium glass card below the animated orb.
+
+Display:
+
+- Fastest Free Server.
+- Selected country flag.
+- Server location.
+- Server ping.
+- Connect button.
+
+Connect Button:
+
+- Purple gradient.
+- Smooth morph animation.
+- Ripple interaction.
+- Haptic feedback.
+- Loading state.
+- Connected state.
+- Disconnect action.
+
+Never show fake connection status.
+
+6. NETWORK STATISTICS
+
+Create two glass statistics cards.
+
+UPLOAD:
+
+- Real upload speed.
+- Uploaded data.
+- Animated speed indicator.
+
+DOWNLOAD:
+
+- Real download speed.
+- Downloaded data.
+- Animated speed indicator.
+
+Also display:
+
+- Connection duration.
+- Current public IP.
+- Selected server.
+- Connection protocol.
+
+All statistics must use real available network/tunnel measurements.
+
+7. SERVER SELECTION SCREEN
+
+Create a premium server selection interface.
+
+Top:
+
+- Search bar.
+- Category selector.
+
+Categories:
+
+- All
+- Secure Core
+- P2P
+
+Server list should contain:
+
+USA - New York
+UK - London
+Germany - Frankfurt
+Netherlands - Amsterdam
+Singapore - Singapore
+Japan - Tokyo
+France - Paris
+India - Mumbai
+
+Each server card must contain:
+
+- Country flag.
+- Country name.
+- City.
+- Ping.
+- Server status.
+- Server load.
+- Selection indicator.
+
+Interactions:
+
+- Smooth card selection animation.
+- Long-press interaction.
+- Server details bottom sheet.
+- Search and filtering.
+- Selected server persistence.
+
+IMPORTANT:
+These locations must only appear as available when actual VPN endpoints are configured and verified. Never invent working servers or display fake ping/load values.
+
+8. BOTTOM NAVIGATION
+
+Create a floating iOS-style glass navigation bar.
+
+Tabs:
+
+1. Home
+2. Servers
+3. Statistics
+4. Settings
+
+Requirements:
+
+- Transparent glass background.
+- Purple active indicator.
+- Smooth icon animation.
+- Animated selection transition.
+- Haptic feedback.
+- Rounded design.
+- Floating bottom position.
+
+9. ADVANCED ANIMATION SYSTEM
+
+Animations must be consistent throughout the entire application.
+
+Implement:
+
+1. Liquid Glass Animations.
+2. Animated Earth Orb.
+3. Purple Energy Waves.
+4. Particle Background.
+5. Circular Rotation.
+6. Spring Animations.
+7. Morphing Buttons.
+8. Shared Element Transitions.
+9. Smooth Page Transitions.
+10. Long Press Animations.
+11. Drag & Drop Animations.
+12. Floating Card Effects.
+13. Ripple Effects.
+14. Blur Transitions.
+15. Parallax Effects.
+16. Bottom Sheet Animations.
+17. Loading Animations.
+18. Success Animations.
+19. Error Animations.
+20. Animated Navigation.
+
+LONG PRESS & MOVE:
+
+- Long press a dashboard card to enter edit mode.
+- Scale the selected card slightly.
+- Apply elevation and glow.
+- Allow drag-and-drop repositioning.
+- Show smooth spring animation when dropped.
+- Save the customized layout locally.
+
+Provide a Reduce Motion setting.
+
+10. STATISTICS SCREEN
+
+Create a dedicated network statistics dashboard.
+
+Display:
+
+- Current upload speed.
+- Current download speed.
+- Total uploaded data.
+- Total downloaded data.
+- Connection duration.
+- Session history.
+- Selected server.
+- Current IP.
+
+Use animated charts and clean glass cards.
+
+11. SETTINGS SCREEN
+
+Include:
+
+- Auto Connect.
+- Auto Reconnect.
+- Kill Switch information and supported implementation.
+- DNS Protection.
+- Protocol Information.
+- Haptic Feedback.
+- Animation Settings.
+- Reduce Motion.
+- Theme Settings.
+- Clear Local Statistics.
+- Privacy Policy.
+- Open Source Licenses.
+- About App.
+
+12. DEVELOPER PROFILE
+
+Create a dedicated professional developer section.
+
+Developer Name:
+Prachurjo Sorkar Porosh
+
+Include:
+
+- Developer profile image placeholder.
+- Developer name.
+- Verified-style badge.
+- Developer description.
+- Official website.
+- App version.
+- Copyright information.
+
+Website:
+https://prachurjo.pro.bd/
+
+Do not invent developer credentials or verification status.
+
+13. REAL VPN IMPLEMENTATION
+
+Integrate the official WireGuard tunnel implementation.
+
+Requirements:
+
+- Real WireGuard tunnel.
+- Secure tunnel configuration.
+- Per-device key generation.
+- Secure private-key storage.
+- Server configuration management.
+- Connection state monitoring.
+- Disconnect functionality.
+- Reconnection handling.
+- Android VPN permission handling.
+- Foreground notification.
+- Notification disconnect action.
+- Network change detection.
+
+Never hardcode private keys in source code.
+
+Never expose private keys through logs or API responses.
+
+A working VPN requires actual WireGuard servers and valid peer configurations.
+
+Create a secure server provisioning mechanism.
+
+14. BACKEND AND SERVER INFRASTRUCTURE
+
+Create a lightweight server management backend.
+
+Technology:
+
+- Node.js
+- TypeScript
+- PostgreSQL
+- REST API
+- Ubuntu VPS
+- WireGuard
+
+Backend responsibilities:
+
+- Server registration.
+- Server health monitoring.
+- Server availability.
+- Device configuration provisioning.
+- Configuration revocation.
+- Server metadata.
+- Maintenance status.
+
+Do not require user login.
+
+Use anonymous device provisioning with rate limiting and abuse protection.
+
+Do not expose server private keys.
+
+15. PRIVACY AND SECURITY
+
+Implement:
+
+- No user registration.
+- No unnecessary personal information.
+- Secure configuration storage.
+- Private-key protection.
+- DNS leak testing.
+- IPv4 leak testing.
+- IPv6 leak testing.
+- Secure API communication.
+- Network permission handling.
+- Minimal diagnostic logging.
+
+Clearly explain the privacy limitations of the actual VPN infrastructure.
+
+Do not claim zero logging unless the backend and infrastructure have been configured and independently verified accordingly.
+
+16. ADMIN PANEL
+
+Create a separate responsive React + TypeScript admin dashboard.
+
+Features:
+
+- Dashboard overview.
+- Total configured servers.
+- Online servers.
+- Offline servers.
+- Server management.
+- Add server.
+- Remove server.
+- Server health.
+- Server load.
+- Maintenance mode.
+- API status.
+- Configuration management.
+- App version management.
+
+Secure admin authentication is mandatory.
+
+Never put admin credentials in the Android application.
+
+17. PERFORMANCE OPTIMIZATION
+
+Requirements:
+
+- Smooth 60 FPS animations.
+- Efficient Compose recomposition.
+- Optimized Canvas rendering.
+- Low battery consumption.
+- Proper coroutine lifecycle.
+- Memory leak prevention.
+- Background connection reliability.
+- Responsive layouts.
+- Support different Android screen sizes.
+
+Animations must not interfere with VPN connectivity.
+
+18. PROJECT STRUCTURE
+
+Organize the project:
+
+PrachurjoVPN/
+│
+├── app/
+│   ├── src/main/
+│   ├── ui/
+│   ├── navigation/
+│   ├── components/
+│   └── theme/
+│
+├── core/
+│   ├── design/
+│   ├── network/
+│   ├── database/
+│   └── security/
+│
+├── feature/
+│   ├── home/
+│   ├── servers/
+│   ├── statistics/
+│   ├── settings/
+│   └── developer/
+│
+├── vpn/
+│   ├── wireguard/
+│   ├── tunnel/
+│   ├── service/
+│   └── provisioning/
+│
+├── animations/
+│   ├── orb/
+│   ├── particles/
+│   ├── transitions/
+│   └── interactions/
+│
+├── backend/
+│
+├── admin-panel/
+│
+└── documentation/
+
+19. TESTING
+
+Test:
+
+- App launch.
+- VPN permission.
+- Connect.
+- Disconnect.
+- Server switching.
+- Internet connectivity.
+- DNS leaks.
+- IPv4 and IPv6 leaks.
+- Network changes.
+- Background connection.
+- Notification actions.
+- Battery usage.
+- Animation performance.
+- Device compatibility.
+
+Do not mark a feature complete until it has been tested.
+
+20. FINAL DELIVERY
+
+Deliver:
+
+1. Complete Android Studio project.
+2. Complete Kotlin source code.
+3. Premium UI implementation.
+4. Working WireGuard integration.
+5. Backend source code.
+6. Admin panel source code.
+7. Server setup documentation.
+8. Android APK build.
+9. Release build configuration.
+10. Installation instructions.
+
+IMPORTANT DEVELOPMENT RULES:
+
+- Do not create fake functionality.
+- Do not use fake VPN servers.
+- Do not show fake connection speeds.
+- Do not create placeholder buttons that do nothing.
+- Do not remove required features.
+- Do not leave compilation errors.
+- Do not ignore Android permissions.
+- Do not hardcode sensitive credentials.
+- Keep the code modular and maintainable.
+
+First create the complete project architecture, then implement the design system, screens, animations, VPN engine, backend and testing.
+
+The final result must be a professional Android VPN application with the same visual direction as the attached reference screenshot.
+
+PROJECT NAME: PRACHURJO VPN
+DEVELOPER: PRACHURJO SORKAR POROSH
+PLATFORM: ANDROID
+BUSINESS MODEL: 100% FREE
+AUTHENTICATION: NONE
+DESIGN: PREMIUM PURPLE iOS LIQUID GLASS

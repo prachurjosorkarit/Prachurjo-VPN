@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Prachurjo VPN</string>
+    <string name="developer_name">Prachurjo Sorkar Porosh</string>
+    <string name="developer_website">https://prachurjo.pro.bd/</string>
+    <string name="copyright_notice">© 2026 Prachurjo VPN. All rights reserved.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_servers">Servers</string>
+    <string name="nav_statistics">Statistics</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Connection States -->
+    <string name="status_not_connected">Not Connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_disconnecting">Disconnecting…</string>
+    <string name="status_error">Connection Error</string>
+    <string name="badge_free_pro">100% Free • WireGuard</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_configure_server">Configure Server</string>
+
+    <!-- Home Dashboard -->
+    <string name="fastest_free_server">Fastest Free Server</string>
+    <string name="selected_server_label">Selected Server</string>
+    <string name="upload_label">Upload</string>
+    <string name="download_label">Download</string>
+    <string name="duration_label">Duration</string>
+    <string name="public_ip_label">Public IP</string>
+    <string name="protocol_label">Protocol</string>
+    <string name="protocol_wireguard">WireGuard</string>
+    <string name="edit_layout_hint">Long press any card to reorder dashboard</string>
+    <string name="edit_mode_active">Edit Mode — Use controls or drag to reorder</string>
+    <string name="done_label">Done</string>
+
+    <!-- Servers -->
+    <string name="search_servers_hint">Search country or city…</string>
+    <string name="category_all">All</string>
+    <string name="category_secure_core">Secure Core</string>
+    <string name="category_p2p">P2P</string>
+    <string name="server_status_online">Verified</string>
+    <string name="server_status_unconfigured">Endpoint Required</string>
+    <string name="server_status_maintenance">Maintenance</string>
+    <string name="server_status_offline">Offline</string>
+    <string name="sync_backend">Sync Backend</string>
+    <string name="import_config">Import WireGuard</string>
+
+    <!-- Notification -->
+    <string name="vpn_channel_name">VPN Tunnel Status</string>
+    <string name="vpn_channel_description">Shows active WireGuard VPN tunnel status and disconnect action.</string>
+    <string name="vpn_notif_title_connected">Prachurjo VPN Connected</string>
+    <string name="vpn_notif_title_connecting">Prachurjo VPN Connecting</string>
+    <string name="vpn_notif_action_disconnect">Disconnect</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="developer_title">Developer Profile</string>
+</resources>
